@@ -1,7 +1,8 @@
 
 "use server";
 
-import { getSession } from "@/lib/session";
+import { getAccessToken } from "@/lib/session";
+import { backendApiUrl } from "@/lib/backend-url";
 
 type Operacion = "COMPRA" | "RENOVACION";
 
@@ -21,23 +22,10 @@ export type ResultadoSolicitud = {
   expectedEndsOn?: string;
 };
 
-function apiUrl(path: string) {
-  const base = process.env.API_URL;
-
-  if (!base) {
-    throw new Error("Falta configurar API_URL.");
-  }
-
-  return new URL(
-    path,
-    base.endsWith("/") ? base : `${base}/`
-  );
-}
-
 export async function registrarSolicitud(
   datos: Solicitud
 ): Promise<ResultadoSolicitud> {
-  const token = await getSession();
+  const token = await getAccessToken();
 
   if (!token) {
     return {
@@ -80,12 +68,16 @@ export async function registrarSolicitud(
   }
 
   try {
-    const usuarioResponse = await fetch(apiUrl("auth/me"), {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      cache: "no-store",
-    });
+    // Verificar que el usuario esté autenticado.
+    const usuarioResponse = await fetch(
+      backendApiUrl("auth/me"),
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+      }
+    );
 
     if (!usuarioResponse.ok) {
       return {
@@ -106,9 +98,9 @@ export async function registrarSolicitud(
       };
     }
 
-    // Validar que el plan siga activo.
+    // Comprobar que el plan seleccionado siga activo.
     const planesResponse = await fetch(
-      apiUrl("membership-plans?status=ACTIVO"),
+      backendApiUrl("membership-plans", "status=ACTIVO"),
       {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -136,10 +128,11 @@ export async function registrarSolicitud(
     if (!planActivo) {
       return {
         ok: false,
-        mensaje: "El plan seleccionado ya no está activo.",
+        mensaje: "El plan seleccionado no está disponible.",
       };
     }
 
+    // Construir la solicitud de compra o renovación.
     let endpoint: string;
     let cuerpo: object;
 
@@ -158,15 +151,18 @@ export async function registrarSolicitud(
       };
     }
 
-    const response = await fetch(apiUrl(endpoint), {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(cuerpo),
-      cache: "no-store",
-    });
+    const response = await fetch(
+      backendApiUrl(endpoint),
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(cuerpo),
+        cache: "no-store",
+      }
+    );
 
     if (!response.ok) {
       const errores: Record<number, string> = {
@@ -176,7 +172,7 @@ export async function registrarSolicitud(
         404: "El miembro, la membresía o el plan no existe.",
         409:
           datos.operacion === "COMPRA"
-            ? "El plan no está disponible o ya existe una solicitud pendiente."
+            ? "No se puede registrar la compra. El miembro puede tener una membresía vigente, el plan no estar disponible o existir una solicitud pendiente."
             : "La membresía no permite renovación.",
       };
 
