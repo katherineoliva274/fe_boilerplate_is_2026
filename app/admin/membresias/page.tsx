@@ -1,6 +1,7 @@
 
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/session";
+import { getAccessToken } from "@/lib/session";
+import { backendApiUrl } from "@/lib/backend-url";
 import FormularioMembresias from "./formulario-membresias";
 
 export type PlanAPI = {
@@ -15,39 +16,32 @@ export type PlanAPI = {
   status: string;
 };
 
-function endpoint(path: string) {
-  const base = process.env.API_URL;
-
-  if (!base) {
-    throw new Error("Falta configurar API_URL.");
-  }
-
-  return new URL(
-    path,
-    base.endsWith("/") ? base : `${base}/`
-  );
-}
-
 export default async function CompraRenovacionPage() {
-  const token = await getSession();
+  const token = await getAccessToken();
 
   if (!token) {
     redirect("/login");
   }
 
-  const usuarioResponse = await fetch(endpoint("auth/me"), {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    cache: "no-store",
-  });
+  // Verificar el usuario autenticado
+  const usuarioResponse = await fetch(
+    backendApiUrl("auth/me"),
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      cache: "no-store",
+    }
+  );
 
   if (usuarioResponse.status === 401) {
     redirect("/login");
   }
 
   if (!usuarioResponse.ok) {
-    throw new Error("No se pudo verificar el usuario.");
+    throw new Error(
+      `No se pudo verificar el usuario. HTTP ${usuarioResponse.status}`
+    );
   }
 
   const usuario = await usuarioResponse.json();
@@ -60,12 +54,13 @@ export default async function CompraRenovacionPage() {
     redirect("/");
   }
 
+  // Obtener planes activos del backend
   let planes: PlanAPI[] = [];
   let errorPlanes = "";
 
   try {
     const response = await fetch(
-      endpoint("membership-plans?status=ACTIVO"),
+      backendApiUrl("membership-plans", "status=ACTIVO"),
       {
         headers: {
           Authorization: `Bearer ${token}`,
