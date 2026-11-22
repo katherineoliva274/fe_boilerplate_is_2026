@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import styles from "./page.module.css";
-import { logout } from "@/app/actions/auth";
 import { backendRequest } from "@/lib/backend-client";
 import { registrarSolicitud, type ResultadoSolicitud } from "./actions";
 import type { PlanAPI } from "./page";
@@ -20,16 +18,6 @@ type Miembro = {
   };
 };
 type RespuestaMiembros = { data: Miembro[] };
-
-const menu = [
-  { nombre: "Inicio", ruta: "/admin" },
-  { nombre: "Membresías", ruta: "/admin/membresias" },
-  { nombre: "Clases y reservas", ruta: "/admin/clases" },
-  { nombre: "Planes", ruta: "/admin/planes" },
-  { nombre: "Pagos pendientes", ruta: "/admin/pagos-pendientes" },
-  { nombre: "Mantenimiento", ruta: "/admin/mantenimiento" },
-  { nombre: "Reportes", ruta: "/admin/reportes" },
-];
 
 function obtenerNumero(valor: unknown): number | null {
   if (typeof valor === "number" && Number.isFinite(valor)) return valor;
@@ -147,14 +135,7 @@ export default function FormularioMembresias({ planes, errorPlanes }: { planes: 
   }
 
   return (
-    <div className={styles.contenedor}>
-      <header className={styles.encabezado} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px" }}>
-        <h1>GKDS/GYM</h1>
-        <form action={logout}><button type="submit" style={{ backgroundColor: "#2563eb", color: "#ffffff", padding: "11px 20px", borderRadius: "8px", border: "none", fontWeight: 600, cursor: "pointer" }}>Cerrar sesión</button></form>
-      </header>
-      <div className={styles.estructura}>
-        <aside className={styles.sidebar}><nav className={styles.navegacion}>{menu.map((opcion) => <Link key={opcion.ruta} href={opcion.ruta} className={opcion.ruta === "/admin/membresias" ? styles.menuActivo : styles.menuItem}>{opcion.nombre}</Link>)}</nav></aside>
-        <main className={styles.contenido}>
+    <div>
           <div className={styles.tituloSeccion}><h2>Compra o renovación</h2></div>
           <section className={styles.tarjeta}>
             <h3>Formulario</h3>
@@ -194,8 +175,6 @@ export default function FormularioMembresias({ planes, errorPlanes }: { planes: 
             {resultado?.ok && <div style={{ marginTop: "20px", padding: "18px", border: "1px solid #cbd5e1", borderRadius: "10px", backgroundColor: "#f8fafc", overflowWrap: "anywhere" }}><h3>Resultado de la solicitud</h3><p><strong>Estado: </strong>{resultado.status ?? "PENDIENTE_PAGO"}</p><p><strong>ID de solicitud: </strong>{resultado.requestId}</p><p><strong>ID de pago: </strong>{resultado.paymentId}</p>{resultado.expectedEndsOn && <p><strong>Vencimiento previsto: </strong>{mostrarFecha(resultado.expectedEndsOn)}</p>}<p>El pago debe confirmarse antes de considerar completada la operación.</p></div>}
             <div className={styles.acciones}><button type="button" className={styles.cancelar} disabled={cargando} onClick={cancelar}>Cancelar</button><button type="button" className={styles.confirmar} disabled={cargando || !!errorPlanes || planes.length === 0 || (operacion === "RENOVACION" && (!miembro?.membership.membershipId))} onClick={confirmarSolicitud}>{cargando ? "Procesando…" : "Confirmar solicitud"}</button></div>
           </section>
-        </main>
-      </div>
     </div>
   );
 }
